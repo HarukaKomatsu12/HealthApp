@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -46,9 +46,13 @@ class User extends Authenticatable
         ];
     }
 
-    // 👇 【ここを追加！】ユーザーは「日々の記録」をたくさん持っている
-    public function dailyRecords()
+    public function dailyRecords(): HasMany
     {
         return $this->hasMany(DailyRecord::class);
     }
-} // ← ここのクラスを閉じるカッコの直前に書く！
+
+    public function skincareItems(): HasMany
+    {
+        return $this->hasMany(SkincareItem::class);
+    }
+}
