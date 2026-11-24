@@ -6,7 +6,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'HenryMonitor')</title>
+    <title>@yield('title', 'HealthApp')</title>
     <link rel="icon" href="{{ asset('favicon.ico') }}?v=2" sizes="any">
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}?v=2">
     <style>
@@ -47,7 +47,7 @@
             <button type="button" class="app-menu-button focus:outline-none" @click="sidebarOpen = !sidebarOpen" :aria-expanded="sidebarOpen.toString()" aria-controls="app-sidebar" aria-label="メニュー">
                 <x-lucide name="menu" class="h-6 w-6" />
             </button>
-            <span class="app-header-title">@yield('header-title', 'HenryMonitor')</span>
+            <span class="app-header-title">@yield('header-title', 'HealthApp')</span>
         </div>
         <div x-data="{ open: false }" @click.outside="open = false" class="relative">
             <button @click="open = !open" class="flex items-center space-x-2 focus:outline-none" aria-label="アカウントメニュー">
@@ -66,10 +66,8 @@
                 <div class="px-4 py-3 text-sm text-gray-900">
                     <div class="font-semibold">{{ $authUser->name }}</div>
                     <div class="text-xs text-gray-500">{{ $authUser->email }}</div>
-                    <div class="text-xs text-gray-500 mt-1">{{ $authUser->isAdmin() ? '管理者' : '一般ユーザー' }}</div>
                 </div>
                 <hr class="border-gray-200">
-                <a href="{{ route('profile.edit') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">設定</a>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit" class="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-gray-100">ログアウト</button>
@@ -83,46 +81,24 @@
         <aside id="app-sidebar" class="app-sidebar fixed left-0 w-64 bg-white shadow-lg flex flex-col p-6 overflow-y-auto" :class="{ 'is-open': sidebarOpen }">
             <nav class="flex-1">
                 <ul class="space-y-2" @click="sidebarOpen = false">
-                    @can('admin')
                     <li>
-                        <a href="{{ route('dashboard') }}" class="flex items-center px-4 py-3 rounded-lg transition {{ request()->routeIs('dashboard') ? 'bg-blue-100 text-blue-700 font-bold' : 'text-gray-700 hover:bg-blue-50' }}">
-                            <span class="mr-3"><x-lucide name="layout-dashboard" class="h-6 w-6" /></span>
-                            ダッシュボード
+                        <a href="{{ route('daily-records.index') }}" class="flex items-center px-4 py-3 rounded-lg transition {{ request()->routeIs('daily-records.index') || request()->routeIs('daily-records.show') ? 'bg-blue-100 text-blue-700 font-bold' : 'text-gray-700 hover:bg-blue-50' }}">
+                            <span class="mr-3"><x-lucide name="notebook-pen" class="h-6 w-6" /></span>
+                            記録一覧
                         </a>
                     </li>
                     <li>
-                        <a href="{{ route('user-management.index') }}" class="flex items-center px-4 py-3 rounded-lg transition {{ request()->routeIs('user-management.*') ? 'bg-blue-100 text-blue-700 font-bold' : 'text-gray-700 hover:bg-blue-50' }}">
-                            <span class="mr-3"><x-lucide name="users" class="h-6 w-6" /></span>
-                            ユーザー管理
-                        </a>
-                    </li>
-                    @endcan
-                    <li>
-                        <a href="{{ route('farm-management.index') }}" class="flex items-center px-4 py-3 rounded-lg transition {{ request()->routeIs('farm-management.*') ? 'bg-blue-100 text-blue-700 font-bold' : 'text-gray-700 hover:bg-blue-50' }}">
-                            <span class="mr-3"><x-lucide name="land-plot" class="h-6 w-6" /></span>
-                            圃場管理
+                        <a href="{{ route('daily-records.create') }}" class="flex items-center px-4 py-3 rounded-lg transition {{ request()->routeIs('daily-records.create') ? 'bg-blue-100 text-blue-700 font-bold' : 'text-gray-700 hover:bg-blue-50' }}">
+                            <span class="mr-3"><x-lucide name="plus" class="h-6 w-6" /></span>
+                            記録を登録
                         </a>
                     </li>
                     <li>
-                        <a href="{{ route('measurements.index') }}" class="flex items-center px-4 py-3 rounded-lg transition {{ request()->routeIs('measurements.*') ? 'bg-blue-100 text-blue-700 font-bold' : 'text-gray-700 hover:bg-blue-50' }}">
-                            <span class="mr-3"><x-lucide name="chart-column" class="h-6 w-6" /></span>
-                            測定データ閲覧
+                        <a href="{{ route('skincare-items.index') }}" class="flex items-center px-4 py-3 rounded-lg transition {{ request()->routeIs('skincare-items.*') ? 'bg-blue-100 text-blue-700 font-bold' : 'text-gray-700 hover:bg-blue-50' }}">
+                            <span class="mr-3"><x-lucide name="package" class="h-6 w-6" /></span>
+                            スキンケア用品
                         </a>
                     </li>
-                    <li>
-                        <a href="{{ route('profile.edit') }}" class="flex items-center px-4 py-3 rounded-lg transition {{ request()->routeIs('profile.edit') ? 'bg-blue-100 text-blue-700 font-bold' : 'text-gray-700 hover:bg-blue-50' }}">
-                            <span class="mr-3"><x-lucide name="settings" class="h-6 w-6" /></span>
-                            設定
-                        </a>
-                    </li>
-                    @can('admin')
-                    <li>
-                        <a href="{{ route('billing.index') }}" class="flex items-center px-4 py-3 rounded-lg transition {{ request()->routeIs('billing.*') ? 'bg-blue-100 text-blue-700 font-bold' : 'text-gray-700 hover:bg-blue-50' }}">
-                            <span class="mr-3"><x-lucide name="credit-card" class="h-6 w-6" /></span>
-                            課金管理
-                        </a>
-                    </li>
-                    @endcan
                 </ul>
             </nav>
         </aside>
