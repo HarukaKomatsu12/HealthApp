@@ -2,28 +2,21 @@
 
 namespace App\Http\Requests\Auth;
 
-use App\Services\Cognito\CognitoAuthException;
-use App\Services\Cognito\CognitoAuthResult;
-use App\Services\Cognito\CognitoAuthService;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
     public function rules(): array
@@ -43,32 +36,23 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Cognito で認証する。パスワード誤りはレート制限の対象として数える。
+     * users テーブルのメールアドレスとパスワードでログインする。
      *
      * @throws \Illuminate\Validation\ValidationException
-     * @throws CognitoAuthException パスワードの再設定が必要なときなど、画面遷移で扱うもの
      */
-    public function authenticate(CognitoAuthService $cognito): CognitoAuthResult
+    public function authenticate(): void
     {
         $this->ensureIsNotRateLimited();
 
-        try {
-            $result = $cognito->authenticate($this->email(), (string) $this->input('password'));
-        } catch (CognitoAuthException $e) {
-            if ($e->isInvalidCredentials()) {
-                RateLimiter::hit($this->throttleKey());
+        if (! Auth::attempt(['email' => $this->email(), 'password' => (string) $this->input('password')])) {
+            RateLimiter::hit($this->throttleKey());
 
-                throw ValidationException::withMessages([
-                    'email' => 'メールアドレスまたはパスワードが違います。',
-                ]);
-            }
-
-            throw $e;
+            throw ValidationException::withMessages([
+                'email' => 'メールアドレスまたはパスワードが違います。',
+            ]);
         }
 
         RateLimiter::clear($this->throttleKey());
-
-        return $result;
     }
 
     public function email(): string
@@ -77,8 +61,6 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Ensure the login request is not rate limited.
-     *
      * @throws \Illuminate\Validation\ValidationException
      */
     public function ensureIsNotRateLimited(): void
@@ -96,9 +78,6 @@ class LoginRequest extends FormRequest
         ]);
     }
 
-    /**
-     * Get the rate limiting throttle key for the request.
-     */
     public function throttleKey(): string
     {
         return Str::transliterate($this->email().'|'.$this->ip());

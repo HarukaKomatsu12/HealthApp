@@ -1,5 +1,5 @@
 <x-auth-card title="ログイン">
-    <p class="mb-4 text-sm text-gray-600">モバイルアプリと同じメールアドレス・パスワードでログインしてください。</p>
+    <p class="mb-4 text-sm text-gray-600">登録したメールアドレスとパスワードでログインしてください。</p>
 
     <form method="POST" action="{{ route('login') }}">
         @csrf
@@ -21,8 +21,8 @@
         </button>
     </form>
 
-    <div class="mt-6 text-center text-sm">
-        <a href="{{ route('password.request') }}" class="text-blue-600 hover:underline">パスワードを忘れた方はこちら</a>
-    </div>
-    <p class="mt-4 text-center text-xs text-gray-500">アカウントをお持ちでない方は、モバイルアプリから新規登録してください。</p>
+    <p class="mt-6 text-center text-sm text-gray-600">
+        アカウントをお持ちでない方は
+        <a href="{{ route('register') }}" class="text-blue-600 hover:underline">新規登録</a>
+    </p>
 </x-auth-card>

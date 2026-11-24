@@ -22,17 +22,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
 
         $middleware->web(append: [
-            \App\Http\Middleware\RefreshCognitoSession::class,
             \App\Http\Middleware\ForgetLegacySessionCookies::class,
         ]);
 
-        $middleware->redirectUsersTo(function (\Illuminate\Http\Request $request) {
-            $user = $request->user();
-
-            return $user instanceof \App\Models\AppUser
-                ? \App\Http\Controllers\Auth\AuthenticatedSessionController::homeUrl($user)
-                : '/';
-        });
+        $middleware->redirectUsersTo(
+            fn () => \App\Http\Controllers\Auth\AuthenticatedSessionController::homeUrl()
+        );
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //
