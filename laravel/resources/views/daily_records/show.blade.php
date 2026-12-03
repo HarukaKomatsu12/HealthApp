@@ -59,12 +59,12 @@
             </div>
             <p class="text-sm text-gray-500 mb-4">実施した朝・夜だけ記録します。実施しなかった時間帯は、記録を作りません。</p>
 
-            @foreach(\App\Models\SkincareLog::LOG_TYPES as $logType => $logLabel)
+            @foreach(\App\Enums\LogType::cases() as $logType)
                 @php
-                    $log = $record->skincareLogs->firstWhere('log_type', $logType);
+                    $log = $record->skincareLogs->first(fn ($item) => $item->log_type === $logType);
                 @endphp
                 <div class="border rounded-xl p-4 mb-4">
-                    <h4 class="font-semibold text-gray-800">{{ $logLabel }}のスキンケア</h4>
+                    <h4 class="font-semibold text-gray-800">{{ $logType->label() }}のスキンケア</h4>
                     @if($log)
                         <p class="mt-2 text-sm text-gray-700">肌状態: {{ $log->skinLabel() ?? '未入力' }}</p>
                         <p class="mt-1 text-sm text-gray-700 whitespace-pre-wrap">メモ: {{ $log->memo ?: 'なし' }}</p>
@@ -77,7 +77,7 @@
                             @endif
                         </div>
                         <div class="mt-4 flex gap-3 text-sm">
-                            <a href="{{ route('daily-records.skincare.edit', [$record, $log]) }}" class="inline-flex bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg">{{ $logLabel }}のスキンケアを編集する</a>
+                            <a href="{{ route('daily-records.skincare.edit', [$record, $log]) }}" class="inline-flex bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg">{{ $logType->label() }}のスキンケアを編集する</a>
                             <form method="POST" action="{{ route('daily-records.skincare.destroy', [$record, $log]) }}">
                                 @csrf
                                 @method('DELETE')
@@ -86,7 +86,7 @@
                         </div>
                     @else
                         <p class="mt-2 text-sm text-gray-500">この時間帯の記録はありません。</p>
-                        <a href="{{ route('daily-records.skincare.create', [$record, 'log_type' => $logType]) }}" class="inline-flex mt-4 bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg">{{ $logLabel }}のスキンケアを記録する</a>
+                        <a href="{{ route('daily-records.skincare.create', [$record, 'log_type' => $logType->value]) }}" class="inline-flex mt-4 bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg">{{ $logType->label() }}のスキンケアを記録する</a>
                     @endif
                 </div>
             @endforeach
@@ -127,8 +127,8 @@
                 @csrf
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <select name="meal_type" class="border border-gray-300 rounded-lg px-3 py-2">
-                        @foreach(\App\Models\Meal::TYPES as $type => $label)
-                            <option value="{{ $type }}" @selected(old('meal_type') === $type)>{{ $label }}</option>
+                        @foreach(\App\Enums\MealType::cases() as $type)
+                            <option value="{{ $type->value }}" @selected(old('meal_type') === $type->value)>{{ $type->label() }}</option>
                         @endforeach
                     </select>
                     <input name="content" value="{{ old('content') }}" placeholder="食べたもの" class="sm:col-span-2 border border-gray-300 rounded-lg px-3 py-2">

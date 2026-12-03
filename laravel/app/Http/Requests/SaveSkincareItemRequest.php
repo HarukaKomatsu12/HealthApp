@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\CareType;
 use App\Models\SkincareItem;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -37,7 +38,7 @@ class SaveSkincareItemRequest extends FormRequest
             'item_name' => ['required', 'string', 'max:255'],
             'brand' => ['nullable', 'string', 'max:255'],
             'category' => ['nullable', 'string', 'max:255'],
-            'care_type' => ['required', Rule::in(array_keys(SkincareItem::CARE_TYPES))],
+            'care_type' => ['required', Rule::enum(CareType::class)],
         ];
     }
 
@@ -55,7 +56,7 @@ class SaveSkincareItemRequest extends FormRequest
     {
         return [
             'item_name.required' => '商品名を入力してください。',
-            'care_type.in' => 'ケア区分は通常ケアまたはスペシャルケアを選択してください。',
+            'care_type.enum' => 'ケア区分は通常ケアまたはスペシャルケアを選択してください。',
         ];
     }
 }

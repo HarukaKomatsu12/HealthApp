@@ -2,14 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CareType;
+use App\Enums\LogType;
 use App\Http\Requests\SaveDailyRecordRequest;
+use App\Http\Requests\SaveSkincareLogRequest;
+use App\Http\Requests\StoreDailyRecordRequest;
+use App\Http\Requests\StoreMealRequest;
 use App\Models\DailyRecord;
 use App\Models\Meal;
 use App\Models\SkincareItem;
 use App\Models\SkincareLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class DailyRecordController extends Controller
@@ -18,6 +24,7 @@ class DailyRecordController extends Controller
     {
         $records = $request->user()
             ->dailyRecords()
+            ->withCount(['meals', 'skincareLogs'])
             ->latest('record_date')
             ->paginate(10);
 
@@ -26,20 +33,60 @@ class DailyRecordController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         return view('daily_records.form', [
             'record' => null,
+            'items' => $request->user()->skincareItems()
+                ->whereNull('archived_at')
+                ->orderBy('care_type')
+                ->orderBy('item_name')
+                ->get(),
         ]);
     }
 
-    public function store(SaveDailyRecordRequest $request): RedirectResponse
+    public function store(StoreDailyRecordRequest $request): RedirectResponse
     {
-        $record = $request->user()->dailyRecords()->create($request->validated());
+        $extras = $this->validatedInitialExtras($request);
+
+        $record = DB::transaction(function () use ($request, $extras) {
+            $record = $request->user()->dailyRecords()->create($request->safe()->only([
+                'record_date',
+                'sleep_hours',
+                'active_calories_kcal',
+                'mood',
+                'memo',
+            ]));
+
+            foreach ($extras['meals'] as $meal) {
+                $record->meals()->create($meal);
+            }
+
+            foreach ($extras['skincare'] as $log) {
+                $itemIds = $log['item_ids'];
+                if ($log['new_item_name'] !== null) {
+                    $item = $request->user()->skincareItems()->create([
+                        'item_name' => $log['new_item_name'],
+                        'care_type' => $log['new_item_care_type'],
+                    ]);
+                    $itemIds[] = $item->id;
+                }
+
+                $created = $record->skincareLogs()->create([
+                    'log_type' => $log['log_type'],
+                    'skin_condition' => $log['skin_condition'],
+                    'memo' => $log['memo'],
+                ]);
+                $this->assertItemsShareOwner($created, $itemIds);
+                $created->items()->sync($itemIds);
+            }
+
+            return $record;
+        });
 
         return redirect()
             ->route('daily-records.show', $record)
-            ->with('success', '記録を登録しました。朝・夜のスキンケアは、実施したときだけ下のボタンから記録できます。');
+            ->with('success', '記録を登録しました。');
     }
 
     public function show(Request $request, DailyRecord $dailyRecord): View
@@ -82,25 +129,10 @@ class DailyRecordController extends Controller
             ->with('success', '記録を削除しました。');
     }
 
-    public function storeMeal(Request $request, DailyRecord $dailyRecord): RedirectResponse
+    public function storeMeal(StoreMealRequest $request, DailyRecord $dailyRecord): RedirectResponse
     {
         $this->ensureOwner($request, $dailyRecord);
-
-        $validated = $request->validate([
-            'meal_type' => ['required', Rule::in(array_keys(Meal::TYPES))],
-            'content' => ['nullable', 'string', 'max:2000'],
-        ], [
-            'meal_type.in' => '食事の種類は朝食、昼食、夕食、間食、その他から選択してください。',
-        ], [
-            'meal_type' => '食事の種類',
-            'content' => '食事内容',
-        ]);
-
-        if (($validated['content'] ?? null) === '') {
-            $validated['content'] = null;
-        }
-
-        $dailyRecord->meals()->create($validated);
+        $dailyRecord->meals()->create($request->validated());
 
         return back()->with('success', '食事を追加しました。');
     }
@@ -133,22 +165,23 @@ class DailyRecordController extends Controller
         ]);
     }
 
-    public function storeSkincare(Request $request, DailyRecord $dailyRecord): RedirectResponse
+    public function storeSkincare(SaveSkincareLogRequest $request, DailyRecord $dailyRecord): RedirectResponse
     {
         $this->ensureOwner($request, $dailyRecord);
-        $validated = $this->validatedSkincare($request, $dailyRecord);
-        $itemIds = $this->authorizedItemIds($request, $validated['item_ids'] ?? [], []);
+        $validated = $request->validated();
+        $itemIds = array_values(array_unique(array_map('intval', $validated['item_ids'] ?? [])));
 
         $log = $dailyRecord->skincareLogs()->create([
             'log_type' => $validated['log_type'],
             'skin_condition' => $validated['skin_condition'] ?? null,
             'memo' => $validated['memo'] ?? null,
         ]);
+        $this->assertItemsShareOwner($log, $itemIds);
         $log->items()->sync($itemIds);
 
         return redirect()
             ->route('daily-records.show', $dailyRecord)
-            ->with('success', SkincareLog::LOG_TYPES[$log->log_type].'のスキンケアを記録しました。');
+            ->with('success', $log->typeLabel().'のスキンケアを記録しました。');
     }
 
     public function editSkincare(Request $request, DailyRecord $dailyRecord, SkincareLog $skincareLog): View
@@ -164,20 +197,17 @@ class DailyRecordController extends Controller
         ]);
     }
 
-    public function updateSkincare(Request $request, DailyRecord $dailyRecord, SkincareLog $skincareLog): RedirectResponse
+    public function updateSkincare(SaveSkincareLogRequest $request, DailyRecord $dailyRecord, SkincareLog $skincareLog): RedirectResponse
     {
         $this->ensureSkincare($request, $dailyRecord, $skincareLog);
-        $validated = $this->validatedSkincare($request, $dailyRecord, $skincareLog);
-        $itemIds = $this->authorizedItemIds(
-            $request,
-            $validated['item_ids'] ?? [],
-            $skincareLog->items()->pluck('skincare_items.id')->map(fn ($id) => (int) $id)->all(),
-        );
+        $validated = $request->validated();
+        $itemIds = array_values(array_unique(array_map('intval', $validated['item_ids'] ?? [])));
 
         $skincareLog->update([
             'skin_condition' => $validated['skin_condition'] ?? null,
             'memo' => $validated['memo'] ?? null,
         ]);
+        $this->assertItemsShareOwner($skincareLog, $itemIds);
         $skincareLog->items()->sync($itemIds);
 
         return redirect()
@@ -193,57 +223,12 @@ class DailyRecordController extends Controller
         return back()->with('success', 'スキンケア記録を削除しました。');
     }
 
-    /**
-     * @return array{log_type: string, skin_condition: ?int, memo: ?string, item_ids: array<int, int>}
-     */
-    private function validatedSkincare(Request $request, DailyRecord $dailyRecord, ?SkincareLog $skincareLog = null): array
-    {
-        if ($request->input('skin_condition') === '') {
-            $request->merge(['skin_condition' => null]);
-        }
-        if ($request->input('memo') === '') {
-            $request->merge(['memo' => null]);
-        }
-
-        $validated = $request->validate([
-            'log_type' => [
-                'required',
-                Rule::in(array_keys(SkincareLog::LOG_TYPES)),
-                Rule::unique('skincare_logs', 'log_type')
-                    ->where(fn ($query) => $query->where('daily_record_id', $dailyRecord->id))
-                    ->ignore($skincareLog?->id),
-            ],
-            'skin_condition' => ['nullable', 'integer', Rule::in(array_keys(SkincareLog::SKIN_CONDITIONS))],
-            'memo' => ['nullable', 'string', 'max:2000'],
-            'item_ids' => ['nullable', 'array'],
-            'item_ids.*' => ['integer'],
-        ], [
-            'log_type.unique' => 'この時間帯のスキンケアはすでに記録されています。',
-            'skin_condition.in' => '肌状態は1から5で選択してください。',
-        ], [
-            'log_type' => '時間帯',
-            'skin_condition' => '肌状態',
-            'memo' => 'メモ',
-            'item_ids' => '使用した用品',
-        ]);
-
-        $validated['skin_condition'] = ($validated['skin_condition'] ?? null) === ''
-            ? null
-            : ($validated['skin_condition'] ?? null);
-        $validated['memo'] = ($validated['memo'] ?? null) === ''
-            ? null
-            : ($validated['memo'] ?? null);
-        $validated['item_ids'] = array_values(array_unique($validated['item_ids'] ?? []));
-
-        return $validated;
-    }
-
     private function requestedLogType(Request $request): string
     {
-        $logType = (string) $request->query('log_type', '');
-        abort_unless(array_key_exists($logType, SkincareLog::LOG_TYPES), 404);
+        $logType = LogType::tryFrom((string) $request->query('log_type', ''));
+        abort_unless($logType instanceof LogType, 404);
 
-        return $logType;
+        return $logType->value;
     }
 
     /**
@@ -265,29 +250,24 @@ class DailyRecordController extends Controller
     }
 
     /**
-     * @param  array<int, int|string>  $itemIds
-     * @param  array<int, int>  $alreadySelectedIds
-     * @return array<int, int>
+     * skincare_log の持ち主と skincare_item の持ち主が同じであることを確認する。
+     *
+     * @param  array<int, int>  $itemIds
      */
-    private function authorizedItemIds(Request $request, array $itemIds, array $alreadySelectedIds): array
+    private function assertItemsShareOwner(SkincareLog $log, array $itemIds): void
     {
-        $itemIds = array_values(array_unique(array_map('intval', $itemIds)));
         if ($itemIds === []) {
-            return [];
+            return;
         }
 
-        $items = SkincareItem::query()->whereIn('id', $itemIds)->get();
-        if ($items->count() !== count($itemIds)) {
-            abort(404);
-        }
+        $ownerId = $log->dailyRecord()->value('user_id');
+        $items = SkincareItem::query()->whereIn('id', $itemIds)->get(['id', 'user_id']);
 
-        foreach ($items as $item) {
-            abort_unless($item->user_id === $request->user()->id, 404);
-            $alreadySelected = in_array($item->id, $alreadySelectedIds, true);
-            abort_if($item->isArchived() && ! $alreadySelected, 404);
+        if ($items->count() !== count($itemIds) || $items->contains(fn (SkincareItem $item) => (int) $item->user_id !== (int) $ownerId)) {
+            throw ValidationException::withMessages([
+                'item_ids' => '使用する用品は、この記録の持ち主の用品だけを選べます。',
+            ]);
         }
-
-        return $itemIds;
     }
 
     private function ensureSkincare(Request $request, DailyRecord $dailyRecord, SkincareLog $skincareLog): void
@@ -299,5 +279,51 @@ class DailyRecordController extends Controller
     private function ensureOwner(Request $request, DailyRecord $dailyRecord): void
     {
         abort_unless($dailyRecord->user_id === $request->user()->id, 404);
+    }
+
+    /**
+     * 新規登録画面で一緒に送られた食事とスキンケア。空欄の時間帯・食事は作らない。
+     *
+     * @return array{meals: array<int, array{meal_type: string, content: string}>, skincare: array<int, array{log_type: string, skin_condition: ?int, memo: ?string, item_ids: array<int, int>, new_item_name: ?string, new_item_care_type: string}>}
+     */
+    private function validatedInitialExtras(StoreDailyRecordRequest $request): array
+    {
+        $validated = $request->validated();
+
+        $meals = [];
+        foreach ($validated['meals'] ?? [] as $meal) {
+            $content = trim((string) ($meal['content'] ?? ''));
+            if ($content === '') {
+                continue;
+            }
+            $meals[] = [
+                'meal_type' => $meal['meal_type'] ?? 'other',
+                'content' => $content,
+            ];
+        }
+
+        $logs = [];
+        foreach (LogType::cases() as $logType) {
+            $input = $validated['skincare'][$logType->value] ?? [];
+            $itemIds = array_values(array_unique(array_map('intval', $input['item_ids'] ?? [])));
+            $newName = trim((string) ($input['new_item_name'] ?? ''));
+            $skin = $input['skin_condition'] ?? null;
+            $memo = trim((string) ($input['memo'] ?? ''));
+            $memo = $memo === '' ? null : $memo;
+            if ($skin === null && $memo === null && $itemIds === [] && $newName === '') {
+                continue;
+            }
+
+            $logs[] = [
+                'log_type' => $logType->value,
+                'skin_condition' => $skin,
+                'memo' => $memo,
+                'item_ids' => $itemIds,
+                'new_item_name' => $newName === '' ? null : $newName,
+                'new_item_care_type' => $input['new_item_care_type'] ?? CareType::Regular->value,
+            ];
+        }
+
+        return ['meals' => $meals, 'skincare' => $logs];
     }
 }

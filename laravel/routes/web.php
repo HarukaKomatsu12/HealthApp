@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\DailyRecordController;
+use App\Http\Controllers\RecordExportController;
 use App\Http\Controllers\SkincareItemController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -24,6 +25,9 @@ Route::get('/', function () {
 
 // ログインした本人の健康記録
 Route::middleware('auth')->group(function () {
+    Route::get('records/export', [RecordExportController::class, 'create'])->name('records.export');
+    Route::post('records/export', [RecordExportController::class, 'download'])->name('records.export.download');
+
     Route::resource('daily-records', DailyRecordController::class)
         ->parameters(['daily-records' => 'dailyRecord'])
         ->whereNumber('dailyRecord');

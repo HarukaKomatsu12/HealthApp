@@ -2,18 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\CareType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SkincareItem extends Model
 {
-    /** @var array<string, string> */
-    public const CARE_TYPES = [
-        'regular' => '通常ケア',
-        'special' => 'スペシャルケア',
-    ];
-
     protected $fillable = [
         'item_name',
         'brand',
@@ -25,13 +20,14 @@ class SkincareItem extends Model
     protected function casts(): array
     {
         return [
+            'care_type' => CareType::class,
             'archived_at' => 'datetime',
         ];
     }
 
     public function careTypeLabel(): string
     {
-        return self::CARE_TYPES[$this->care_type] ?? $this->care_type;
+        return $this->care_type?->label() ?? '';
     }
 
     public function isArchived(): bool

@@ -12,11 +12,11 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('meals', function (Blueprint $table) {
-        $table->id();
-        $table->foreignId('daily_record_id')->constrained()->cascadeOnDelete(); // 日々の記録ID（外部キー）
-        $table->string('meal_type'); // 食事のタイプ（朝食、昼食、夕食、間食など）
-        $table->text('content')->nullable(); // 食事内容
-        $table->timestamps();
+            $table->id();
+            $table->foreignId('daily_record_id')->constrained()->cascadeOnDelete();
+            $table->string('meal_type');
+            $table->text('content')->nullable();
+            $table->timestamps();
         });
     }
 
