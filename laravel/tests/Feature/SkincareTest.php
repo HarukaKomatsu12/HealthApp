@@ -73,18 +73,23 @@ test('another user cannot use or see someone elses skincare item', function () {
     ]);
 
     $this->actingAs($other)
+        ->from(route('daily-records.skincare.create', [$record, 'log_type' => 'morning']))
         ->post(route('daily-records.skincare.store', $record), [
             'log_type' => 'morning',
             'item_ids' => [$item->id],
         ])
-        ->assertNotFound();
+        ->assertSessionHasErrors('item_ids.0');
+
+    $this->assertDatabaseMissing('skincare_log_items', [
+        'skincare_item_id' => $item->id,
+    ]);
 
     $this->actingAs($other)
         ->get(route('skincare-items.edit', $item))
         ->assertNotFound();
 });
 
-test('an item with history cannot be deleted and can be archived', function () {
+test('an item with history is archived instead of deleted', function () {
     $user = User::factory()->create();
     $record = $user->dailyRecords()->create(['record_date' => '2026-11-23']);
     $item = $user->skincareItems()->create([
@@ -99,13 +104,9 @@ test('an item with history cannot be deleted and can be archived', function () {
 
     $this->actingAs($user)
         ->delete(route('skincare-items.destroy', $item))
-        ->assertSessionHasErrors('item');
-    $this->assertDatabaseHas('skincare_items', ['id' => $item->id, 'archived_at' => null]);
-
-    $this->actingAs($user)
-        ->post(route('skincare-items.archive', $item))
         ->assertRedirect();
     expect($item->fresh()->archived_at)->not->toBeNull();
+    $this->assertDatabaseHas('skincare_items', ['id' => $item->id, 'item_name' => 'パック']);
 
     $this->actingAs($user)
         ->get(route('daily-records.skincare.create', [$record, 'log_type' => 'evening']))

@@ -10,7 +10,7 @@ class DailyRecord extends Model
 {
     /** @var array<int, string> */
     public const MOODS = [
-        1 => 'とても悪い',
+        1 => 'つらい',
         2 => '悪い',
         3 => '普通',
         4 => '良い',

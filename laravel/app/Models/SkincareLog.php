@@ -2,18 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\LogType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class SkincareLog extends Model
 {
-    /** @var array<string, string> */
-    public const LOG_TYPES = [
-        'morning' => '朝',
-        'evening' => '夜',
-    ];
-
     /** @var array<int, string> */
     public const SKIN_CONDITIONS = [
         1 => 'とても悪い',
@@ -32,13 +27,14 @@ class SkincareLog extends Model
     protected function casts(): array
     {
         return [
+            'log_type' => LogType::class,
             'skin_condition' => 'integer',
         ];
     }
 
     public function typeLabel(): string
     {
-        return self::LOG_TYPES[$this->log_type] ?? $this->log_type;
+        return $this->log_type?->label() ?? '';
     }
 
     public function skinLabel(): ?string

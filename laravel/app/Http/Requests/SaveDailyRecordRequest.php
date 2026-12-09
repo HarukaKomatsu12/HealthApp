@@ -52,10 +52,10 @@ class SaveDailyRecordRequest extends FormRequest
                     ->where(fn ($query) => $query->where('user_id', $this->user()->id))
                     ->ignore($recordId),
             ],
-            'sleep_hours' => ['nullable', 'numeric', 'min:0', 'max:24'],
+            'sleep_hours' => ['nullable', 'numeric', 'between:0,24', 'decimal:0,1'],
             'active_calories_kcal' => ['nullable', 'integer', 'min:0'],
-            'mood' => ['nullable', 'integer', Rule::in(array_keys(DailyRecord::MOODS))],
-            'memo' => ['nullable', 'string', 'max:2000'],
+            'mood' => ['nullable', 'integer', 'between:1,5'],
+            'memo' => ['nullable', 'string'],
         ];
     }
 
@@ -74,7 +74,9 @@ class SaveDailyRecordRequest extends FormRequest
     {
         return [
             'record_date.unique' => 'この日付の記録はすでにあります。',
-            'mood.in' => '気分は1から5で選択してください。',
+            'sleep_hours.between' => '睡眠時間は0から24の間で入力してください。',
+            'sleep_hours.decimal' => '睡眠時間は小数第1位までで入力してください。',
+            'mood.between' => '気分は1から5で選択してください。',
             'active_calories_kcal.integer' => '活動カロリーは整数で入力してください。',
             'active_calories_kcal.min' => '活動カロリーは0以上で入力してください。',
         ];

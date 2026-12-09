@@ -27,16 +27,15 @@ class SkincareItemController extends Controller
     {
         return view('skincare_items.form', [
             'item' => null,
+            'returnTo' => null,
         ]);
     }
 
     public function store(SaveSkincareItemRequest $request): RedirectResponse
     {
-        $request->user()->skincareItems()->create($request->validated());
+        $item = $request->user()->skincareItems()->create($request->validated());
 
-        return redirect()
-            ->route('skincare-items.index')
-            ->with('success', 'スキンケア用品を登録しました。');
+        return $this->redirectAfterSave($request, 'スキンケア用品を登録しました。', $item->id);
     }
 
     public function edit(Request $request, SkincareItem $skincareItem): View
@@ -45,6 +44,7 @@ class SkincareItemController extends Controller
 
         return view('skincare_items.form', [
             'item' => $skincareItem,
+            'returnTo' => $this->safeReturnUrl($request->query('return')),
         ]);
     }
 
@@ -53,9 +53,7 @@ class SkincareItemController extends Controller
         $this->ensureOwner($request, $skincareItem);
         $skincareItem->update($request->validated());
 
-        return redirect()
-            ->route('skincare-items.index')
-            ->with('success', 'スキンケア用品を更新しました。');
+        return $this->redirectAfterSave($request, 'スキンケア用品を更新しました。');
     }
 
     public function archive(Request $request, SkincareItem $skincareItem): RedirectResponse
@@ -79,9 +77,9 @@ class SkincareItemController extends Controller
         $this->ensureOwner($request, $skincareItem);
 
         if ($skincareItem->logItems()->exists()) {
-            return back()->withErrors([
-                'item' => '使用履歴があるため削除できません。使用停止にしてください。',
-            ]);
+            $skincareItem->update(['archived_at' => now()]);
+
+            return back()->with('success', '使用履歴があるため、用品を使用停止にしました。過去の使用履歴は残っています。');
         }
 
         $skincareItem->delete();
@@ -94,5 +92,28 @@ class SkincareItemController extends Controller
     private function ensureOwner(Request $request, SkincareItem $skincareItem): void
     {
         abort_unless($skincareItem->user_id === $request->user()->id, 404);
+    }
+
+    private function redirectAfterSave(Request $request, string $message, ?int $selectedItemId = null): RedirectResponse
+    {
+        $returnTo = $this->safeReturnUrl($request->input('return'));
+        $redirect = $returnTo
+            ? redirect($returnTo)
+            : redirect()->route('skincare-items.index');
+
+        if ($selectedItemId !== null) {
+            $redirect->with('selected_item_id', $selectedItemId);
+        }
+
+        return $redirect->with('success', $message);
+    }
+
+    private function safeReturnUrl(mixed $return): ?string
+    {
+        if (! is_string($return) || ! preg_match('#^/(daily-records|skincare-items)(/[A-Za-z0-9/_-]*)?(\?[A-Za-z0-9_=&%.-]*)?$#', $return)) {
+            return null;
+        }
+
+        return $return;
     }
 }

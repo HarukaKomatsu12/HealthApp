@@ -20,6 +20,7 @@ RUN apk add --no-cache \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j$(nproc) gd pdo pdo_mysql bcmath mbstring \
     && apk del --no-cache libpng-dev libjpeg-turbo-dev freetype-dev oniguruma-dev \
+    && apk add --no-cache libpng libjpeg-turbo freetype \
     && rm -rf /var/cache/apk/*
 
 # Composer のインストール

@@ -12,12 +12,6 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->alias([
-            'cognito.jwt' => \App\Http\Middleware\CognitoJwtMiddleware::class,
-            'admin' => \App\Http\Middleware\EnsureAdmin::class,
-            'organization' => \App\Http\Middleware\EnsureOrganization::class,
-        ]);
-
         // TLS を終端するプロキシの後ろでも、HTTPS としてセッション Cookie を扱う。
         $middleware->trustProxies(at: '*');
 

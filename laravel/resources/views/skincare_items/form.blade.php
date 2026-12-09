@@ -12,7 +12,7 @@
 <div class="py-8">
     <div class="max-w-3xl mx-auto px-4">
         <div class="mb-6">
-            <a href="{{ route('skincare-items.index') }}" class="text-blue-600 hover:text-blue-800 font-medium">一覧に戻る</a>
+            <a href="{{ $returnTo ?? route('skincare-items.index') }}" class="text-blue-600 hover:text-blue-800 font-medium">{{ $returnTo ? '記録に戻る' : '一覧に戻る' }}</a>
         </div>
 
         @if($errors->any())
@@ -32,6 +32,9 @@
                 @if($isEdit)
                     @method('PUT')
                 @endif
+                @if($returnTo)
+                    <input type="hidden" name="return" value="{{ $returnTo }}">
+                @endif
                 <div>
                     <label for="item_name" class="block text-sm font-semibold text-gray-700 mb-2">商品名</label>
                     <input id="item_name" name="item_name" value="{{ old('item_name', $item?->item_name) }}" required class="w-full border border-gray-300 rounded-lg px-4 py-3">
@@ -47,8 +50,8 @@
                 <div>
                     <label for="care_type" class="block text-sm font-semibold text-gray-700 mb-2">ケア区分</label>
                     <select id="care_type" name="care_type" required class="w-full border border-gray-300 rounded-lg px-4 py-3">
-                        @foreach(\App\Models\SkincareItem::CARE_TYPES as $value => $label)
-                            <option value="{{ $value }}" @selected(old('care_type', $item?->care_type) === $value)>{{ $label }}</option>
+                        @foreach(\App\Enums\CareType::cases() as $careType)
+                            <option value="{{ $careType->value }}" @selected(old('care_type', $item?->care_type?->value) === $careType->value)>{{ $careType->label() }}</option>
                         @endforeach
                     </select>
                 </div>

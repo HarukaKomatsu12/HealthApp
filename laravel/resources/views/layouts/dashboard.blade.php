@@ -94,6 +94,12 @@
                         </a>
                     </li>
                     <li>
+                        <a href="{{ route('records.export') }}" class="flex items-center px-4 py-3 rounded-lg transition {{ request()->routeIs('records.export') ? 'bg-blue-100 text-blue-700 font-bold' : 'text-gray-700 hover:bg-blue-50' }}">
+                            <span class="mr-3"><x-lucide name="download" class="h-6 w-6" /></span>
+                            記録を出力
+                        </a>
+                    </li>
+                    <li>
                         <a href="{{ route('skincare-items.index') }}" class="flex items-center px-4 py-3 rounded-lg transition {{ request()->routeIs('skincare-items.*') ? 'bg-blue-100 text-blue-700 font-bold' : 'text-gray-700 hover:bg-blue-50' }}">
                             <span class="mr-3"><x-lucide name="package" class="h-6 w-6" /></span>
                             スキンケア用品

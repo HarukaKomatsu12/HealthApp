@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -13,14 +14,21 @@ return new class extends Migration
     {
         Schema::create('daily_records', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete(); // ユーザーID（外部キー）
-            $table->date('record_date'); // 記録日
-            $table->decimal('sleep_hours', 3, 1)->nullable(); // 睡眠時間（例: 7.5時間）
-            $table->string('exercise_amount')->nullable(); // 運動量
-            $table->string('mood')->nullable(); // 気分
-            $table->text('memo')->nullable(); // 自由記述メモ
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->date('record_date');
+            $table->decimal('sleep_hours', 3, 1)->nullable();
+            $table->unsignedInteger('active_calories_kcal')->nullable();
+            $table->unsignedTinyInteger('mood')->nullable();
+            $table->text('memo')->nullable();
             $table->timestamps();
+
+            $table->unique(['user_id', 'record_date']);
         });
+
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            DB::statement('ALTER TABLE daily_records ADD CONSTRAINT chk_daily_records_sleep_hours CHECK (sleep_hours BETWEEN 0 AND 24)');
+            DB::statement('ALTER TABLE daily_records ADD CONSTRAINT chk_daily_records_mood CHECK (mood BETWEEN 1 AND 5)');
+        }
     }
 
     /**
