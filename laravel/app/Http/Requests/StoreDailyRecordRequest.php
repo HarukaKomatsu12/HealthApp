@@ -57,13 +57,27 @@ class StoreDailyRecordRequest extends SaveDailyRecordRequest
         $validator->after(function ($validator): void {
             $meals = $this->input('meals', []);
             if (is_array($meals)) {
+                $seenLimitedTypes = [];
+
                 foreach ($meals as $index => $meal) {
                     if (! is_array($meal)) {
                         continue;
                     }
                     $content = trim((string) ($meal['content'] ?? ''));
-                    if ($content !== '' && ($meal['meal_type'] ?? '') === '') {
+                    $mealTypeValue = (string) ($meal['meal_type'] ?? '');
+                    if ($content !== '' && $mealTypeValue === '') {
                         $validator->errors()->add("meals.$index.meal_type", '食事の種類を選択してください。');
+                    }
+
+                    $mealType = MealType::tryFrom($mealTypeValue);
+                    if ($content === '' || ! $mealType?->isLimitedToOnePerDay()) {
+                        continue;
+                    }
+
+                    if (isset($seenLimitedTypes[$mealType->value])) {
+                        $validator->errors()->add("meals.$index.meal_type", MealType::duplicateMessage());
+                    } else {
+                        $seenLimitedTypes[$mealType->value] = true;
                     }
                 }
             }

@@ -32,8 +32,19 @@ class StoreMealRequest extends FormRequest
      */
     public function rules(): array
     {
+        $record = $this->route('dailyRecord');
+        $recordId = $record instanceof DailyRecord ? $record->id : null;
+        $mealType = MealType::tryFrom((string) $this->input('meal_type'));
+
+        $mealTypeRules = ['required', Rule::enum(MealType::class)];
+
+        if ($mealType?->isLimitedToOnePerDay()) {
+            $mealTypeRules[] = Rule::unique('meals', 'meal_type')
+                ->where(fn ($query) => $query->where('daily_record_id', $recordId));
+        }
+
         return [
-            'meal_type' => ['required', Rule::enum(MealType::class)],
+            'meal_type' => $mealTypeRules,
             'content' => ['nullable', 'string'],
         ];
     }
@@ -50,6 +61,7 @@ class StoreMealRequest extends FormRequest
     {
         return [
             'meal_type.enum' => '食事の種類は朝食、昼食、夕食、間食、その他から選択してください。',
+            'meal_type.unique' => MealType::duplicateMessage(),
         ];
     }
 }

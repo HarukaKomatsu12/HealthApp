@@ -93,7 +93,8 @@
         </div>
 
         <div class="bg-white rounded-2xl shadow p-8">
-            <h3 class="text-lg font-semibold text-gray-800 mb-4">食事</h3>
+            <h3 class="text-lg font-semibold text-gray-800 mb-1">食事</h3>
+            <p class="text-sm text-gray-500 mb-4">朝食・昼食・夕食・間食は1日に1件までです。その他は複数登録できます。</p>
 
             @if($errors->has('meal_type') || $errors->has('content'))
                 <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">

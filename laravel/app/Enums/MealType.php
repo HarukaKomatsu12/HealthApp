@@ -20,4 +20,14 @@ enum MealType: string
             self::Other => 'その他',
         };
     }
+
+    public function isLimitedToOnePerDay(): bool
+    {
+        return $this !== self::Other;
+    }
+
+    public static function duplicateMessage(): string
+    {
+        return 'すでに登録されています。内容を直す場合は編集してください。';
+    }
 }
