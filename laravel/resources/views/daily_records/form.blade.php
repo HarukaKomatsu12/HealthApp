@@ -89,7 +89,7 @@
 
                     <div class="border-t pt-5">
                         <h3 class="text-lg font-semibold text-gray-800 mb-1">食事</h3>
-                        <p class="text-sm text-gray-500 mb-3">食べたものを書いた行だけ保存します。空欄の行は記録されません。</p>
+                        <p class="text-sm text-gray-500 mb-3">食べたものを書いた行だけ保存します。空欄の行は記録されません。朝食・昼食・夕食・間食は1日に1件までです。その他は複数登録できます。</p>
                         <div id="meal-rows" class="space-y-3">
                             @foreach($mealRows as $index => $meal)
                                 <div class="meal-row grid grid-cols-1 sm:grid-cols-3 gap-3">

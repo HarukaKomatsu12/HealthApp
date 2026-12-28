@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\CareType;
 use App\Enums\LogType;
+use App\Enums\MealType;
 use App\Http\Requests\SaveDailyRecordRequest;
 use App\Http\Requests\SaveSkincareLogRequest;
 use App\Http\Requests\StoreDailyRecordRequest;
@@ -12,6 +13,7 @@ use App\Models\DailyRecord;
 use App\Models\Meal;
 use App\Models\SkincareItem;
 use App\Models\SkincareLog;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -49,40 +51,46 @@ class DailyRecordController extends Controller
     {
         $extras = $this->validatedInitialExtras($request);
 
-        $record = DB::transaction(function () use ($request, $extras) {
-            $record = $request->user()->dailyRecords()->create($request->safe()->only([
-                'record_date',
-                'sleep_hours',
-                'active_calories_kcal',
-                'mood',
-                'memo',
-            ]));
+        try {
+            $record = DB::transaction(function () use ($request, $extras) {
+                $record = $request->user()->dailyRecords()->create($request->safe()->only([
+                    'record_date',
+                    'sleep_hours',
+                    'active_calories_kcal',
+                    'mood',
+                    'memo',
+                ]));
 
-            foreach ($extras['meals'] as $meal) {
-                $record->meals()->create($meal);
-            }
-
-            foreach ($extras['skincare'] as $log) {
-                $itemIds = $log['item_ids'];
-                if ($log['new_item_name'] !== null) {
-                    $item = $request->user()->skincareItems()->create([
-                        'item_name' => $log['new_item_name'],
-                        'care_type' => $log['new_item_care_type'],
-                    ]);
-                    $itemIds[] = $item->id;
+                foreach ($extras['meals'] as $meal) {
+                    $record->meals()->create($meal);
                 }
 
-                $created = $record->skincareLogs()->create([
-                    'log_type' => $log['log_type'],
-                    'skin_condition' => $log['skin_condition'],
-                    'memo' => $log['memo'],
-                ]);
-                $this->assertItemsShareOwner($created, $itemIds);
-                $created->items()->sync($itemIds);
-            }
+                foreach ($extras['skincare'] as $log) {
+                    $itemIds = $log['item_ids'];
+                    if ($log['new_item_name'] !== null) {
+                        $item = $request->user()->skincareItems()->create([
+                            'item_name' => $log['new_item_name'],
+                            'care_type' => $log['new_item_care_type'],
+                        ]);
+                        $itemIds[] = $item->id;
+                    }
 
-            return $record;
-        });
+                    $created = $record->skincareLogs()->create([
+                        'log_type' => $log['log_type'],
+                        'skin_condition' => $log['skin_condition'],
+                        'memo' => $log['memo'],
+                    ]);
+                    $this->assertItemsShareOwner($created, $itemIds);
+                    $created->items()->sync($itemIds);
+                }
+
+                return $record;
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages([
+                'meals' => MealType::duplicateMessage(),
+            ]);
+        }
 
         return redirect()
             ->route('daily-records.show', $record)
@@ -132,7 +140,14 @@ class DailyRecordController extends Controller
     public function storeMeal(StoreMealRequest $request, DailyRecord $dailyRecord): RedirectResponse
     {
         $this->ensureOwner($request, $dailyRecord);
-        $dailyRecord->meals()->create($request->validated());
+
+        try {
+            $dailyRecord->meals()->create($request->validated());
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages([
+                'meal_type' => MealType::duplicateMessage(),
+            ]);
+        }
 
         return back()->with('success', '食事を追加しました。');
     }
